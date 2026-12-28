@@ -35,43 +35,80 @@ jobs:
           python --version
           git --version
 
+      - name: Resolve dependency paths
+        id: deps
+        shell: pwsh
+        run: |
+          $parent = Split-Path -Parent $env:GITHUB_WORKSPACE
+          $libs = Join-Path $parent 'Libraries'
+          $third = Join-Path $parent 'ThirdParty'
+          "libraries=$libs" >> $env:GITHUB_OUTPUT
+          "thirdparty=$third" >> $env:GITHUB_OUTPUT
+          "key=ayu-deps-win64-debug-v3-${{ hashFiles('Telegram/build/prepare/prepare.py', 'Telegram/build/qt_version.py', '.gitmodules') }}" >> $env:GITHUB_OUTPUT
+          Write-Output "Libraries: $libs"
+          Write-Output "ThirdParty: $third"
+
       - name: Restore prepared libraries
         id: cache-restore
         uses: actions/cache/restore@v4
         with:
           path: |
-            ${{ github.workspace }}/../Libraries
-            ${{ github.workspace }}/../ThirdParty
-          key: ayu-deps-win64-debug-v2-${{ hashFiles('Telegram/build/prepare/prepare.py', 'Telegram/build/qt_version.py', '.gitmodules') }}
+            ${{ steps.deps.outputs.libraries }}
+            ${{ steps.deps.outputs.thirdparty }}
+          key: ${{ steps.deps.outputs.key }}
           restore-keys: |
-            ayu-deps-win64-debug-v2-
+            ayu-deps-win64-debug-v3-
 
       - name: Prepare debug libraries
+        if: steps.cache-restore.outputs.cache-hit != 'true'
         shell: cmd
         run: |
           call "%GITHUB_WORKSPACE%\Telegram\build\prepare\win.bat" skip-release silent
 
-      - name: Save prepared libraries
+      - name: Report dependency sizes
         if: always()
+        shell: pwsh
+        run: |
+          Get-PSDrive -PSProvider FileSystem | ForEach-Object { "{0}: Used={1:N2}GB Free={2:N2}GB" -f $_.Name, ($_.Used / 1GB), ($_.Free / 1GB) }
+          foreach ($p in @("${{ steps.deps.outputs.libraries }}", "${{ steps.deps.outputs.thirdparty }}")) {
+            if (Test-Path $p) {
+              $sum = (Get-ChildItem $p -Recurse -File -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum
+              "{0} = {1:N2} GB" -f $p, ($sum / 1GB)
+            }
+          }
+
+      - name: Save prepared libraries
+        if: steps.cache-restore.outputs.cache-hit != 'true'
         continue-on-error: true
         uses: actions/cache/save@v4
         with:
           path: |
-            ${{ github.workspace }}/../Libraries
-            ${{ github.workspace }}/../ThirdParty
-          key: ayu-deps-win64-debug-v2-${{ hashFiles('Telegram/build/prepare/prepare.py', 'Telegram/build/qt_version.py', '.gitmodules') }}-${{ github.run_id }}-${{ github.run_attempt }}
+            ${{ steps.deps.outputs.libraries }}
+            ${{ steps.deps.outputs.thirdparty }}
+          key: ${{ steps.deps.outputs.key }}
 
       - name: Configure
         shell: cmd
         working-directory: ${{ github.workspace }}\Telegram
         run: |
-          call configure.bat x64 -D TDESKTOP_API_ID=2040 -D TDESKTOP_API_HASH=b18441a1ff607e10a989891a5462e627
+          call configure.bat x64 -D TDESKTOP_API_ID=2040 -D TDESKTOP_API_HASH=b18441a1ff607e10a989891a5462e627 -DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT= "-DCMAKE_CXX_FLAGS_DEBUG=/D_DEBUG /MDd /Ob0 /Od" "-DCMAKE_C_FLAGS_DEBUG=/D_DEBUG /MDd /Ob0 /Od" "-DCMAKE_EXE_LINKER_FLAGS_DEBUG=/INCREMENTAL:NO"
+
+      - name: Report build disk usage
+        shell: pwsh
+        run: |
+          Get-PSDrive -PSProvider FileSystem | ForEach-Object { "{0}: Used={1:N2}GB Free={2:N2}GB" -f $_.Name, ($_.Used / 1GB), ($_.Free / 1GB) }
+          foreach ($p in @("$env:GITHUB_WORKSPACE\out", "${{ steps.deps.outputs.libraries }}", "${{ steps.deps.outputs.thirdparty }}")) {
+            if (Test-Path $p) {
+              $sum = (Get-ChildItem $p -Recurse -File -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum
+              "{0} = {1:N2} GB" -f $p, ($sum / 1GB)
+            }
+          }
 
       - name: Build Telegram
         shell: cmd
         working-directory: ${{ github.workspace }}
         run: |
-          cmake --build out --config Debug --target Telegram --parallel 1
+          cmake --build out --config Debug --target Telegram --parallel 2
 
       - name: Collect executable
         shell: pwsh
