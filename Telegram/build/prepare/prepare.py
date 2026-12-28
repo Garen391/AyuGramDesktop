@@ -1985,7 +1985,7 @@ version: 4
 """)
 
 stage('wallet-engine', """
-version: 4
+version: 5
 depends:patches/wallet-engine.patch
 win:
     SET "GIT_LFS_SKIP_SMUDGE=1"
@@ -1998,6 +1998,8 @@ win_mac:
     git fetch --depth=1 origin """ + walletEngineRevision + """
     git checkout FETCH_HEAD
     git apply ../patches/wallet-engine.patch
+win:
+    python -c "import pathlib;[p.write_text(p.read_text('utf-8').replace('1.0.229','1.0.230'),'utf-8') for p in pathlib.Path('.').rglob('Cargo.toml') if '1.0.229' in p.read_text('utf-8')]"
 """)
 
 tinyasrRevision = 'e034289132667fa8e87dd8d474a4dc59d447b2dc'

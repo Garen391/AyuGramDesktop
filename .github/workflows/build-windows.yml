@@ -35,20 +35,31 @@ jobs:
           python --version
           git --version
 
-      - name: Cache prepared libraries
-        uses: actions/cache@v4
+      - name: Restore prepared libraries
+        id: cache-restore
+        uses: actions/cache/restore@v4
         with:
           path: |
             ../Libraries
             ../ThirdParty
-          key: ayu-deps-win64-debug-${{ hashFiles('Telegram/build/prepare/prepare.py', 'Telegram/build/qt_version.py', '.gitmodules') }}
+          key: ayu-deps-win64-debug-v2-${{ hashFiles('Telegram/build/prepare/prepare.py', 'Telegram/build/qt_version.py', '.gitmodules') }}
           restore-keys: |
-            ayu-deps-win64-debug-
+            ayu-deps-win64-debug-v2-
 
       - name: Prepare debug libraries
         shell: cmd
         run: |
           call "%GITHUB_WORKSPACE%\Telegram\build\prepare\win.bat" skip-release silent
+
+      - name: Save prepared libraries
+        if: always()
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ../Libraries
+            ../ThirdParty
+          key: ayu-deps-win64-debug-v2-${{ hashFiles('Telegram/build/prepare/prepare.py', 'Telegram/build/qt_version.py', '.gitmodules') }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Configure
         shell: cmd
