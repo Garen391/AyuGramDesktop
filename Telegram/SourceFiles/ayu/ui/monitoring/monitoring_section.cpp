@@ -273,7 +273,7 @@ void MonitoringContent::buildStatic() {
 
 void MonitoringContent::setStatus(const QString &text) {
 	if (_status) {
-		_status->setText(rpl::single(text));
+		_status->setText(text);
 	}
 }
 
@@ -463,9 +463,9 @@ void MonitoringContent::openRecord(const MonitoredChannel &record) {
 			if (channel) {
 				_controller->showPeerHistory(channel);
 			} else if (_status) {
-				_status->setText(rpl::single(QString(
+				_status->setText(QString(
 					u"Не удалось открыть канал. Проверьте, что он всё ещё "
-					u"публичный."_q)));
+					u"публичный."_q));
 			}
 		}));
 }

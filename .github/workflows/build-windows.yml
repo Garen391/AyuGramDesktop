@@ -69,23 +69,33 @@ jobs:
 
       - name: Build Telegram
         shell: cmd
-        working-directory: ${{ github.workspace }}\Telegram
+        working-directory: ${{ github.workspace }}
         run: |
           cmake --build out --config Debug --target Telegram --parallel
 
       - name: Collect executable
         shell: pwsh
         run: |
-          $exe = Get-ChildItem -Path "Telegram\out" -Recurse -Filter "AyuGram.exe" | Select-Object -First 1
+          $exe = Get-ChildItem -Path "out" -Recurse -Filter "AyuGram.exe" | Select-Object -First 1
           if (-not $exe) { throw "AyuGram.exe was not found after the build" }
           New-Item -ItemType Directory -Force -Path "artifact" | Out-Null
           Copy-Item -LiteralPath $exe.FullName -Destination "artifact\AyuGram.exe" -Force
-          Get-Item "artifact\AyuGram.exe" | Select-Object FullName, Length
+          $dir = $exe.DirectoryName
+          $updater = Join-Path $dir "Updater.exe"
+          if (Test-Path $updater) {
+            Copy-Item -LiteralPath $updater -Destination "artifact\Updater.exe" -Force
+          }
+          $helper = Join-Path $dir "modules\x64\TelegramWidgetHelper.exe"
+          if (Test-Path $helper) {
+            New-Item -ItemType Directory -Force -Path "artifact\modules\x64" | Out-Null
+            Copy-Item -LiteralPath $helper -Destination "artifact\modules\x64\TelegramWidgetHelper.exe" -Force
+          }
+          Get-ChildItem -Path "artifact" -Recurse -File | Select-Object FullName, Length
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: AyuGram-Windows-Debug
-          path: artifact/AyuGram.exe
+          path: artifact/
           if-no-files-found: error
           retention-days: 7

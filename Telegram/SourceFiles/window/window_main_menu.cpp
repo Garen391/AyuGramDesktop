@@ -400,7 +400,7 @@ MainMenu::MainMenu(
 
 	parentResized();
 
-	_telegram->setText(rpl::single(u"AyuGram Desktop"_q));
+	_telegram->setText(u"AyuGram Desktop"_q);
 	// The canary version is too long for the "Version {version}" form.
 	_version->setMarkedText(
 		tr::link(
