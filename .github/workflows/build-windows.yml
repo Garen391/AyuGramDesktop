@@ -1,0 +1,80 @@
+name: Build Windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feat/channel-monitoring
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 360
+    env:
+      Platform: x64
+      SKIP_DUMPSYMS: "1"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 1
+
+      - name: Setup MSVC 14.44
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+          toolset: "14.44"
+
+      - name: Show toolchain
+        shell: cmd
+        run: |
+          where cl
+          cl 2>&1 | findstr /C:"Version"
+          cmake --version
+          python --version
+          git --version
+
+      - name: Cache prepared libraries
+        uses: actions/cache@v4
+        with:
+          path: |
+            ../Libraries
+            ../ThirdParty
+          key: ayu-deps-win64-debug-${{ hashFiles('Telegram/build/prepare/prepare.py', 'Telegram/build/qt_version.py', '.gitmodules') }}
+          restore-keys: |
+            ayu-deps-win64-debug-
+
+      - name: Prepare debug libraries
+        shell: cmd
+        run: |
+          call "%GITHUB_WORKSPACE%\Telegram\build\prepare\win.bat" skip-release silent
+
+      - name: Configure
+        shell: cmd
+        working-directory: ${{ github.workspace }}\Telegram
+        run: |
+          call configure.bat x64 -D TDESKTOP_API_ID=2040 -D TDESKTOP_API_HASH=b18441a1ff607e10a989891a5462e627
+
+      - name: Build Telegram
+        shell: cmd
+        working-directory: ${{ github.workspace }}\Telegram
+        run: |
+          cmake --build out --config Debug --target Telegram --parallel
+
+      - name: Collect executable
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem -Path "Telegram\out" -Recurse -Filter "AyuGram.exe" | Select-Object -First 1
+          if (-not $exe) { throw "AyuGram.exe was not found after the build" }
+          New-Item -ItemType Directory -Force -Path "artifact" | Out-Null
+          Copy-Item -LiteralPath $exe.FullName -Destination "artifact\AyuGram.exe" -Force
+          Get-Item "artifact\AyuGram.exe" | Select-Object FullName, Length
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AyuGram-Windows-Debug
+          path: artifact/AyuGram.exe
+          if-no-files-found: error
+          retention-days: 7
