@@ -6,20 +6,17 @@
 // Copyright @Radolyn, 2026
 #include "ayu/ayu_lang.h"
 
-#include "ayu/ayu_settings.h"
 #include "core/application.h"
-#include "core/core_settings.h"
 #include "lang/lang_instance.h"
-#include "storage/localstorage.h"
 
 #include <QtCore/QDir>
 #include <QtCore/QFile>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
 
-namespace {
+#include <map>
 
-constexpr auto kNotFoundStatusCode = 404;
+namespace {
 
 constexpr auto kPostfixes = {
 	"zero",
@@ -66,12 +63,9 @@ AyuLanguage *AyuLanguage::currentInstance() {
 }
 
 void AyuLanguage::reloadLanguage() {
-	if (const auto reply = base::take(_chkReply)) {
-		reply->abort();
-	}
-	_needFallback = false;
+	// Network fetching was removed: only a language pack that already exists
+	// on disk (e.g. shipped with the distribution) is loaded.
 	loadCachedLanguage();
-	fetchLanguage(Lang::GetInstance().id(), Lang::GetInstance().baseId());
 }
 
 QString AyuLanguage::getCacheDir() const {
@@ -129,74 +123,6 @@ void AyuLanguage::saveCachedLanguage(
 		file.write(json);
 		file.close();
 		LOG(("Cached AyuGram language: %1").arg(langId));
-	}
-}
-
-void AyuLanguage::fetchLanguage(const QString &id, const QString &baseId) {
-	if (AyuSettings::getInstance().reduceNetworkActivity()) {
-		return;
-	}
-	const auto finalLangPackId = MapLangId(id);
-	_currentLangId = finalLangPackId.isEmpty() ? baseId : finalLangPackId;
-
-	const auto &proxySettings = Core::App().settings().proxy();
-	auto networkProxy = QNetworkProxy(QNetworkProxy::DefaultProxy);
-	if (proxySettings.isEnabled()) {
-		const auto proxy = proxySettings.selected();
-		if (proxy.type == MTP::ProxyData::Type::Socks5
-			|| proxy.type == MTP::ProxyData::Type::Http) {
-			networkProxy = ToNetworkProxy(ToDirectIpProxy(proxy));
-		}
-	}
-	_networkManager.setProxy(networkProxy);
-
-	// using `jsdelivr` since China (...and maybe other?) users have some problems with GitHub
-	// https://crowdin.com/project/ayugram/discussions/6
-	const auto requestId = _needFallback ? baseId : finalLangPackId;
-	const auto url = QUrl(
-		u"https://cdn.jsdelivr.net/gh/AyuGram/Languages@l10n_main/values/langs/%1/Shared.json"_q.arg(
-			requestId));
-	const auto reply = _networkManager.get(QNetworkRequest(url));
-	_chkReply = reply;
-	connect(reply, &QNetworkReply::finished, this, [=] {
-		reply->deleteLater();
-		if (_chkReply != reply) {
-			return;
-		}
-		_chkReply = nullptr;
-		fetchFinished(reply);
-	});
-}
-
-void AyuLanguage::fetchFinished(not_null<QNetworkReply*> reply) {
-	const auto langPackBaseId = Lang::GetInstance().baseId();
-	const auto langPackId = Lang::GetInstance().id();
-	const auto statusCode = reply->attribute(
-		QNetworkRequest::HttpStatusCodeAttribute).toInt();
-
-	if (statusCode == kNotFoundStatusCode
-		&& !langPackId.isEmpty()
-		&& !langPackBaseId.isEmpty()
-		&& !_needFallback) {
-		LOG(("AyuGram Language not found! Fallback to main language: %1...")
-			.arg(langPackBaseId));
-		_needFallback = true;
-		fetchLanguage(QString(), langPackBaseId);
-		return;
-	} else if (reply->error() != QNetworkReply::NoError) {
-		LOG(("AyuGram Language network error: %1").arg(reply->error()));
-		return;
-	}
-
-	const auto result = reply->readAll().trimmed();
-	auto error = QJsonParseError();
-	const auto doc = QJsonDocument::fromJson(result, &error);
-	if (error.error == QJsonParseError::NoError) {
-		saveCachedLanguage(result, _currentLangId);
-		applyLanguageJson(doc);
-		Lang::GetInstance().notifyUpdated();
-	} else {
-		LOG(("Incorrect language JSON File."));
 	}
 }
 

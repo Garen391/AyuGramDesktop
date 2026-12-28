@@ -8,7 +8,10 @@
 
 #include "ayu/data/entities.h"
 
-#include <QtNetwork/QNetworkReply>
+#include <QtCore/QObject>
+
+#include <unordered_map>
+#include <unordered_set>
 
 extern std::unordered_set<ID> default_developers;
 extern std::unordered_set<ID> default_channels;
@@ -32,20 +35,16 @@ public:
 	RCManager(RCManager &&) = delete;
 	RCManager &operator=(RCManager &&) = delete;
 
+	// Remote config downloads are intentionally disabled. AyuGram never
+	// contacts its infrastructure; only the built-in local defaults are used.
 	void start();
 
 	[[nodiscard]] const std::unordered_set<ID> &developers() const {
-		if (!_initialized) {
-			return default_developers;
-		}
-		return _developers;
+		return default_developers;
 	}
 
 	[[nodiscard]] const std::unordered_set<ID> &channels() const {
-		if (!_initialized) {
-			return default_channels;
-		}
-		return _officialChannels;
+		return default_channels;
 	}
 
 	[[nodiscard]] const std::unordered_set<ID> &supporters() const {
@@ -79,22 +78,8 @@ public:
 
 private:
 	RCManager() = default;
-	~RCManager();
+	~RCManager() override;
 
-	void makeRequest();
-	void sendRequest();
-	bool tryRetryWithExteraFallback();
-
-	void gotResponse();
-	void gotFailure(QNetworkReply::NetworkError e);
-	void clearSentRequest();
-	bool handleResponse(const QByteArray &response);
-	bool applyResponse(const QByteArray &response);
-
-	bool _initialized = false;
-
-	std::unordered_set<ID> _developers = {};
-	std::unordered_set<ID> _officialChannels = {};
 	std::unordered_set<ID> _supporters = {};
 	std::unordered_set<ID> _supporterChannels = {};
 	std::unordered_map<ID, CustomBadge> _customBadges = {};
@@ -103,14 +88,5 @@ private:
 	QString _donateAmountUsd = u"5.00"_q;
 	QString _donateAmountTon = u"4.25"_q;
 	QString _donateAmountRub = u"403"_q;
-
-	QTimer *_timer = nullptr;
-
-	std::unique_ptr<QNetworkAccessManager> _manager;
-	QNetworkReply *_reply = nullptr;
-	bool _useExteraFallback = false;
-	bool _retryAttempted = false;
-
-	rpl::lifetime _lifetime;
 
 };

@@ -124,3 +124,82 @@ public:
 	int entityCreateDate = 0;
 
 };
+
+// Channel monitoring: a public channel or supergroup that is observed
+// without joining it. The peer is stored by its full PeerId value.
+class MonitoredChannel {
+public:
+	ID fakeId = 0;
+	ID userId = 0;
+	ID peerId = 0;
+	std::string username;
+	std::string title;
+	bool isBroadcast = false;
+	int addedAt = 0;
+	int lastSyncAt = 0;
+	int lastMessageId = 0;
+	std::string lastError;
+
+};
+
+// A locally saved copy of a message from a monitored channel. Records are
+// append-only: when a message disappears from the remote history only the
+// `deleted` flag is set, so the text and downloaded media remain available.
+class MonitoringMessage {
+public:
+	ID fakeId = 0;
+	ID userId = 0;
+	ID peerId = 0;
+	int messageId = 0;
+	ID groupedId = 0;
+	ID fromId = 0;
+	std::string author;
+	int date = 0;
+	int editDate = 0;
+	int views = 0;
+	std::string text;
+	std::string mediaType;
+	std::string mediaPath;
+	bool deleted = false;
+	int deletedAt = 0;
+	int savedAt = 0;
+
+};
+
+enum class OnlineSource : int {
+	Unknown = 0,
+	Online = 1,
+	Message = 2,
+	Reaction = 3,
+	Other = 4,
+};
+
+// Best-effort reconstruction of the last online time for users whose
+// exact last seen is hidden ("last seen recently").
+class UserOnlineState {
+public:
+	ID fakeId = 0;
+	ID userId = 0;
+	ID targetUserId = 0;
+	std::string name;
+	std::string username;
+	int lastSeenAt = 0;
+	int lastSource = 0;
+	int lastObservedOnlineAt = 0;
+	int lastActivityAt = 0;
+	int firstSeenAt = 0;
+	int updatedAt = 0;
+	bool isOnline = false;
+
+};
+
+class UserActivityEvent {
+public:
+	ID fakeId = 0;
+	ID userId = 0;
+	ID targetUserId = 0;
+	int at = 0;
+	int source = 0;
+	std::string detail;
+
+};

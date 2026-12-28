@@ -212,6 +212,7 @@ private:
 		Source source);
 	void setupSwipeBack(not_null<Window::SessionController*> controller);
 	void setupShowLastSeen(not_null<Window::SessionController*> controller);
+	void setupAyuOnlineClock();
 	void setupUniqueBadgeTooltip();
 	void hideBadgeTooltip();
 	void setupAnimatedPattern(const QRect &userpicGeometry = QRect());
@@ -336,6 +337,7 @@ private:
 	rpl::variable<int> _statusShift = 0;
 	rpl::producer<TextWithEntities> _customStatus;
 	object_ptr<Ui::FadeWrap<Ui::RoundButton>> _showLastSeen = { nullptr };
+	object_ptr<Ui::FadeWrap<Ui::RoundButton>> _ayuOnlineClock = { nullptr };
 	object_ptr<Ui::RoundButton> _forumButton = { nullptr };
 
 	std::shared_ptr<style::FlatLabel> _statusSt;

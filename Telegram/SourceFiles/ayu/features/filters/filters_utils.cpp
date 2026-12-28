@@ -338,49 +338,7 @@ void FilterUtils::importFromLink(const QString &link) {
 }
 
 void FilterUtils::publishFilters() {
-	const auto exported = exportFilters();
-
-	const auto multiPart = new QHttpMultiPart(QHttpMultiPart::FormDataType);
-	const auto append = [&](const QString &name, const QByteArray &body) {
-		auto part = QHttpPart();
-		part.setHeader(
-			QNetworkRequest::ContentDispositionHeader,
-			QVariant(u"form-data; name=\""_q + name + u"\""_q));
-		part.setBody(body);
-		multiPart->append(part);
-	};
-	append(u"content"_q, exported.toUtf8());
-	append(u"syntax"_q, "json");
-	append(u"title"_q, "AyuGram Filters");
-
-	const auto request = QNetworkRequest(QUrl(u"https://dpaste.com/api/v2/"_q));
-
-	const auto reply = _manager->post(request, multiPart);
-	multiPart->setParent(reply);
-
-	connect(
-		reply,
-		&QNetworkReply::finished,
-		this,
-		[=]
-		{
-			const auto error = reply->error();
-			const auto location = reply->header(QNetworkRequest::LocationHeader);
-
-			if (error == QNetworkReply::NoError && location.isValid()) {
-				auto url = location.toString();
-				url.append(".txt");
-				QGuiApplication::clipboard()->setText(url);
-
-				Ui::Toast::Show(tr::lng_stickers_copied(tr::now));
-			} else {
-				LOG(("Failed to publish filters to dpaste, error: %1"
-				).arg(reply->errorString()));
-
-				Ui::Toast::Show(tr::ayu_FiltersToastFailPublish(tr::now));
-			}
-			reply->deleteLater();
-		});
+	Ui::Toast::Show(tr::ayu_FiltersToastFailPublish(tr::now));
 }
 
 void FilterUtils::importFromJson(const QByteArray &json) {

@@ -282,6 +282,12 @@ set(ayugram_files
         ayu/features/filters/filters_cache_controller.h
         ayu/features/filters/filters_utils.cpp
         ayu/features/filters/filters_utils.h
+        ayu/features/monitoring/channel_monitoring.cpp
+        ayu/features/monitoring/channel_monitoring.h
+        ayu/features/monitoring/online_monitoring.cpp
+        ayu/features/monitoring/online_monitoring.h
+        ayu/ui/monitoring/monitoring_section.cpp
+        ayu/ui/monitoring/monitoring_section.h
         ayu/data/messages_storage.cpp
         ayu/data/messages_storage.h
         ayu/data/entities.h

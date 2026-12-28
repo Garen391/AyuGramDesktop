@@ -71,4 +71,36 @@ void deleteAllExclusions();
 
 void moveCurrentDatabase();
 
+// Channel monitoring.
+[[nodiscard]] std::vector<MonitoredChannel> getMonitoredChannels(ID userId);
+[[nodiscard]] std::optional<MonitoredChannel> getMonitoredChannel(
+	ID userId,
+	ID peerId);
+void saveMonitoredChannel(const MonitoredChannel &channel);
+void removeMonitoredChannel(ID userId, ID peerId);
+
+[[nodiscard]] std::vector<MonitoringMessage> getMonitoringMessages(
+	ID userId,
+	ID peerId);
+[[nodiscard]] std::optional<MonitoringMessage> getMonitoringMessage(
+	ID userId,
+	ID peerId,
+	int messageId);
+void saveMonitoringMessage(const MonitoringMessage &message);
+void markMonitoringMessageDeleted(ID userId, ID peerId, int messageId, int deletedAt);
+void removeMonitoringMessages(ID userId, ID peerId);
+
+// Online monitoring.
+[[nodiscard]] std::optional<UserOnlineState> getUserOnlineState(
+	ID userId,
+	ID targetUserId);
+[[nodiscard]] std::vector<UserOnlineState> getUserOnlineStates(ID userId);
+void saveUserOnlineState(const UserOnlineState &state);
+void removeUserOnlineState(ID userId, ID targetUserId);
+void addUserActivityEvent(const UserActivityEvent &event);
+[[nodiscard]] std::vector<UserActivityEvent> getUserActivityEvents(
+	ID userId,
+	ID targetUserId,
+	int limit);
+
 } // namespace AyuDatabase

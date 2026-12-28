@@ -122,6 +122,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <QtGui/QGuiApplication>
 
 // AyuGram includes
+#include "ayu/features/monitoring/online_monitoring.h"
 #include "ayu/ui/ayu_userpic.h"
 #include "ayu/utils/telegram_helpers.h"
 
@@ -162,6 +163,49 @@ protected:
 
 private:
 	Fn<bool()> _hasStories;
+
+};
+
+// Clock button shown for users hiding exact last seen. Its tooltip
+// contains the last visible activity collected by OnlineMonitoring.
+class AyuOnlineClockButton final
+	: public Ui::RoundButton
+	, public Ui::AbstractTooltipShower {
+public:
+	AyuOnlineClockButton(QWidget *parent, Fn<QString()> tooltip)
+	: Ui::RoundButton(
+		parent,
+		rpl::single(QString::fromUtf8("\xF0\x9F\x95\x92")),
+		st::infoProfileTopBarShowLastSeen)
+	, _tooltip(std::move(tooltip)) {
+		setFullRadius(true);
+		installEventFilter(this);
+	}
+
+	QString tooltipText() const override {
+		return _tooltip ? _tooltip() : QString();
+	}
+
+	QPoint tooltipPos() const override {
+		return QCursor::pos();
+	}
+
+	bool tooltipWindowActive() const override {
+		return Ui::AppInFocus() && Ui::InFocusChain(window());
+	}
+
+protected:
+	bool eventFilter(QObject *obj, QEvent *e) override {
+		if (obj == this && e->type() == QEvent::Enter) {
+			Ui::Tooltip::Show(1000, this);
+		} else if (obj == this && e->type() == QEvent::Leave) {
+			Ui::Tooltip::Hide();
+		}
+		return Ui::RoundButton::eventFilter(obj, e);
+	}
+
+private:
+	Fn<QString()> _tooltip;
 
 };
 
@@ -465,6 +509,16 @@ TopBar::TopBar(
 		this,
 		tr::lng_status_lastseen_when(),
 		st::infoProfileTopBarShowLastSeen))
+, _ayuOnlineClock(
+	this,
+	object_ptr<AyuOnlineClockButton>(
+		this,
+		[peer = _peer] {
+			const auto user = peer->asUser();
+			return user
+				? OnlineMonitoring::tooltipText(user)
+				: QString();
+		}))
 , _forumButton([&, controller = descriptor.controller] {
 	const auto topic = _key.topic();
 	if (!topic) {
@@ -533,6 +587,7 @@ TopBar::TopBar(
 
 	if (!_topic) {
 		setupShowLastSeen(controller);
+		setupAyuOnlineClock();
 	}
 
 	bindStatus();
@@ -2372,6 +2427,7 @@ void TopBar::updateStatusPosition(float64 progressCurrent) {
 		_status->hide();
 		// _starsRating->hide();
 		_showLastSeen->hide(anim::type::instant);
+		_ayuOnlineClock->hide(anim::type::instant);
 		return;
 	}
 
@@ -2388,9 +2444,15 @@ void TopBar::updateStatusPosition(float64 progressCurrent) {
 		_st.subtitlePosition.y(),
 		st::infoProfileTopBarStatusTop,
 		progressCurrent) + swapShift;
+	const auto showLastSeen = _showLastSeen->toggled();
+	const auto showOnlineClock = _ayuOnlineClock->toggled();
+	const auto lastSeenSkip = st::infoProfileTopBarLastSeenSkip.x();
 	const auto totalElementsWidth = _status->width()
 		+ (_starsRating ? _starsRating->width() : 0)
-		+ (_showLastSeen->toggled() ? _showLastSeen->width() : 0);
+		+ (showLastSeen ? _showLastSeen->width() : 0)
+		+ (showOnlineClock
+			? _ayuOnlineClock->width() + (showLastSeen ? lastSeenSkip : 0)
+			: 0);
 	const auto statusLeft = anim::interpolate(
 		statusMostLeft(),
 		(width() - totalElementsWidth) / 2,
@@ -2410,15 +2472,25 @@ void TopBar::updateStatusPosition(float64 progressCurrent) {
 			progressCurrent);
 	}
 
-	if (_showLastSeen->toggled()) {
+	auto trailingLeft = statusLeft
+		+ statusShift
+		+ _status->textMaxWidth();
+	if (showLastSeen) {
 		_showLastSeen->moveToLeft(
-			statusLeft
-				+ statusShift
-				+ _status->textMaxWidth()
-				+ st::infoProfileTopBarLastSeenSkip.x(),
+			trailingLeft + lastSeenSkip,
 			statusTop + st::infoProfileTopBarLastSeenSkip.y());
 		_showLastSeen->setOpacity(progressCurrent);
 		_showLastSeen->entity()->setAttribute(
+			Qt::WA_TransparentForMouseEvents,
+			!progressCurrent);
+		trailingLeft += _showLastSeen->width();
+	}
+	if (showOnlineClock) {
+		_ayuOnlineClock->moveToLeft(
+			trailingLeft + lastSeenSkip,
+			statusTop + st::infoProfileTopBarLastSeenSkip.y());
+		_ayuOnlineClock->setOpacity(progressCurrent);
+		_ayuOnlineClock->entity()->setAttribute(
 			Qt::WA_TransparentForMouseEvents,
 			!progressCurrent);
 	}
@@ -3522,6 +3594,46 @@ void TopBar::setupShowLastSeen(
 				::Settings::ShowPremium(controller, u"lastseen_hidden"_q);
 			}));
 	});
+}
+
+void TopBar::setupAyuOnlineClock() {
+	const auto user = _peer->asUser();
+	if (!user || user->isSelf() || user->isBot() || user->isServiceUser()) {
+		_ayuOnlineClock->hide(anim::type::instant);
+		return;
+	}
+	OnlineMonitoring::trackUser(user);
+
+	const auto button = static_cast<AyuOnlineClockButton*>(
+		_ayuOnlineClock->entity());
+	button->setClickedCallback([=] {
+		Ui::Tooltip::Show(3000, button);
+	});
+	const auto refresh = [=] {
+		const auto shown = OnlineMonitoring::shouldShowClock(user);
+		const auto was = _ayuOnlineClock->toggled();
+		_ayuOnlineClock->toggle(shown, anim::type::instant);
+		if (was != shown) {
+			updateLabelsPosition();
+		}
+	};
+	refresh();
+
+	user->session().changes().peerUpdates(
+		user,
+		Data::PeerUpdate::Flag::OnlineStatus
+	) | rpl::on_next([=](const Data::PeerUpdate &) {
+		OnlineMonitoring::trackUser(user);
+		refresh();
+	}, lifetime());
+
+	OnlineMonitoring::changes()
+		| rpl::filter([=](ID id) {
+			return id == ID(user->id.value);
+		})
+		| rpl::on_next([=](ID) {
+			refresh();
+		}, lifetime());
 }
 
 void TopBar::setupAnimatedPattern(const QRect &userpicGeometry) {

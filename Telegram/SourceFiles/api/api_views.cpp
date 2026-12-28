@@ -17,6 +17,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 // AyuGram includes
 #include "ayu/ayu_settings.h"
+#include "ayu/features/monitoring/channel_monitoring.h"
 
 
 namespace Api {
@@ -38,6 +39,10 @@ ViewsManager::ViewsManager(not_null<ApiWrap*> api)
 
 void ViewsManager::scheduleIncrement(not_null<HistoryItem*> item) {
 	auto peer = item->history()->peer;
+	if (ChannelMonitoring::isMonitored(_session, peer->id)) {
+		// Observing a monitored channel must not increase its view counter.
+		return;
+	}
 	auto i = _incremented.find(peer);
 	if (i != _incremented.cend()) {
 		if (i->second.contains(item->id)) {
@@ -92,6 +97,11 @@ void ViewsManager::viewsIncrement() {
 	for (auto i = _toIncrement.begin(); i != _toIncrement.cend();) {
 		if (_incrementRequests.contains(i->first)) {
 			++i;
+			continue;
+		} else if (ChannelMonitoring::isMonitored(_session, i->first->id)) {
+			// The channel may have been added to monitoring after the view
+			// was queued; drop the pending increment.
+			i = _toIncrement.erase(i);
 			continue;
 		}
 

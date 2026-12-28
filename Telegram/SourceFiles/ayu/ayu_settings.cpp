@@ -556,8 +556,11 @@ void AyuSettings::validate() {
 	validateEnum(_showAddFilterInContextMenu, defaults._showAddFilterInContextMenu);
 
 	validateEnum(_translationProvider, defaults._translationProvider, 4);
-	if ((_translationProvider.current() == TranslationProvider::Native)
-		&& !Platform::IsTranslateProviderAvailable()) {
+	if ((_translationProvider.current() == TranslationProvider::Google
+			|| _translationProvider.current() == TranslationProvider::Yandex
+			|| _translationProvider.current() == TranslationProvider::Microsoft)
+		|| ((_translationProvider.current() == TranslationProvider::Native)
+			&& !Platform::IsTranslateProviderAvailable())) {
 		_translationProvider = defaults._translationProvider.current();
 		modified = true;
 	}
@@ -1089,8 +1092,11 @@ void AyuSettings::setRoundConfirmation(bool val) {
 }
 
 void AyuSettings::setTranslationProvider(TranslationProvider val) {
-	if ((val == TranslationProvider::Native)
-		&& !Platform::IsTranslateProviderAvailable()) {
+	if (val == TranslationProvider::Google
+		|| val == TranslationProvider::Yandex
+		|| val == TranslationProvider::Microsoft
+		|| ((val == TranslationProvider::Native)
+			&& !Platform::IsTranslateProviderAvailable())) {
 		val = TranslationProvider::Telegram;
 	}
 	if (_translationProvider.current() == val) return;

@@ -88,6 +88,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 // AyuGram includes
 #include "ayu/ayu_settings.h"
+#include "ayu/ui/monitoring/monitoring_section.h"
 #include "ayu/ui/settings/settings_main.h"
 #include "ayu/utils/telegram_helpers.h"
 #include "boxes/abstract_box.h"
@@ -399,10 +400,7 @@ MainMenu::MainMenu(
 
 	parentResized();
 
-	_telegram->setMarkedText(tr::link(
-		u"AyuGram Desktop"_q,
-		u"https://ayugram.one"_q));
-	_telegram->setLinksTrusted();
+	_telegram->setText(rpl::single(u"AyuGram Desktop"_q));
 	// The canary version is too long for the "Version {version}" form.
 	_version->setMarkedText(
 		tr::link(
@@ -897,6 +895,12 @@ void MainMenu::setupMenu() {
 			_controller->session().supportTemplates().reload();
 		});
 	}
+	addAction(
+		rpl::single(u"Мониторинг каналов"_q),
+		{ &st::menuIconChannel }
+	)->setClickedCallback([=] {
+		controller->showSettings(Settings::AyuMonitoring::Id());
+	});
 	addAction(
 		tr::lng_menu_settings(),
 		{ &st::menuIconSettings }

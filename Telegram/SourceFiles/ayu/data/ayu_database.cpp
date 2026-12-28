@@ -152,6 +152,80 @@ auto storage = make_storage(
 		make_column("dialogId", &SpyMessageContentsRead::dialogId),
 		make_column("messageId", &SpyMessageContentsRead::messageId),
 		make_column("entityCreateDate", &SpyMessageContentsRead::entityCreateDate)
+	),
+	make_index(
+		"idx_monitored_channel_user_peer",
+		column<MonitoredChannel>(&MonitoredChannel::userId),
+		column<MonitoredChannel>(&MonitoredChannel::peerId)),
+	make_table<MonitoredChannel>(
+		"MonitoredChannel",
+		make_column("fakeId", &MonitoredChannel::fakeId, primary_key().autoincrement()),
+		make_column("userId", &MonitoredChannel::userId),
+		make_column("peerId", &MonitoredChannel::peerId),
+		make_column("username", &MonitoredChannel::username),
+		make_column("title", &MonitoredChannel::title),
+		make_column("isBroadcast", &MonitoredChannel::isBroadcast),
+		make_column("addedAt", &MonitoredChannel::addedAt),
+		make_column("lastSyncAt", &MonitoredChannel::lastSyncAt),
+		make_column("lastMessageId", &MonitoredChannel::lastMessageId),
+		make_column("lastError", &MonitoredChannel::lastError)
+	),
+	make_index(
+		"idx_monitoring_message_user_peer_message",
+		column<MonitoringMessage>(&MonitoringMessage::userId),
+		column<MonitoringMessage>(&MonitoringMessage::peerId),
+		column<MonitoringMessage>(&MonitoringMessage::messageId)),
+	make_table<MonitoringMessage>(
+		"MonitoringMessage",
+		make_column("fakeId", &MonitoringMessage::fakeId, primary_key().autoincrement()),
+		make_column("userId", &MonitoringMessage::userId),
+		make_column("peerId", &MonitoringMessage::peerId),
+		make_column("messageId", &MonitoringMessage::messageId),
+		make_column("groupedId", &MonitoringMessage::groupedId),
+		make_column("fromId", &MonitoringMessage::fromId),
+		make_column("author", &MonitoringMessage::author),
+		make_column("date", &MonitoringMessage::date),
+		make_column("editDate", &MonitoringMessage::editDate),
+		make_column("views", &MonitoringMessage::views),
+		make_column("text", &MonitoringMessage::text),
+		make_column("mediaType", &MonitoringMessage::mediaType),
+		make_column("mediaPath", &MonitoringMessage::mediaPath),
+		make_column("deleted", &MonitoringMessage::deleted),
+		make_column("deletedAt", &MonitoringMessage::deletedAt),
+		make_column("savedAt", &MonitoringMessage::savedAt)
+	),
+	make_index(
+		"idx_user_online_state_user_target",
+		column<UserOnlineState>(&UserOnlineState::userId),
+		column<UserOnlineState>(&UserOnlineState::targetUserId)),
+	make_table<UserOnlineState>(
+		"UserOnlineState",
+		make_column("fakeId", &UserOnlineState::fakeId, primary_key().autoincrement()),
+		make_column("userId", &UserOnlineState::userId),
+		make_column("targetUserId", &UserOnlineState::targetUserId),
+		make_column("name", &UserOnlineState::name),
+		make_column("username", &UserOnlineState::username),
+		make_column("lastSeenAt", &UserOnlineState::lastSeenAt),
+		make_column("lastSource", &UserOnlineState::lastSource),
+		make_column("lastObservedOnlineAt", &UserOnlineState::lastObservedOnlineAt),
+		make_column("lastActivityAt", &UserOnlineState::lastActivityAt),
+		make_column("firstSeenAt", &UserOnlineState::firstSeenAt),
+		make_column("updatedAt", &UserOnlineState::updatedAt),
+		make_column("isOnline", &UserOnlineState::isOnline)
+	),
+	make_index(
+		"idx_user_activity_user_target_at",
+		column<UserActivityEvent>(&UserActivityEvent::userId),
+		column<UserActivityEvent>(&UserActivityEvent::targetUserId),
+		column<UserActivityEvent>(&UserActivityEvent::at)),
+	make_table<UserActivityEvent>(
+		"UserActivityEvent",
+		make_column("fakeId", &UserActivityEvent::fakeId, primary_key().autoincrement()),
+		make_column("userId", &UserActivityEvent::userId),
+		make_column("targetUserId", &UserActivityEvent::targetUserId),
+		make_column("at", &UserActivityEvent::at),
+		make_column("source", &UserActivityEvent::source),
+		make_column("detail", &UserActivityEvent::detail)
 	)
 );
 
@@ -687,6 +761,314 @@ bool hasPerDialogFilters() {
 	} catch (const std::exception &ex) {
 		LOG(("Failed to check if there's any filters: %1").arg(ex.what()));
 		return false;
+	}
+}
+
+std::vector<MonitoredChannel> getMonitoredChannels(ID userId) {
+	std::lock_guard lock(databaseMutex);
+	try {
+		return storage.get_all<MonitoredChannel>(
+			where(column<MonitoredChannel>(&MonitoredChannel::userId) == userId),
+			order_by(column<MonitoredChannel>(&MonitoredChannel::addedAt)).asc()
+		);
+	} catch (const std::exception &ex) {
+		LOG(("Failed to get monitored channels: %1").arg(ex.what()));
+		return {};
+	}
+}
+
+std::optional<MonitoredChannel> getMonitoredChannel(ID userId, ID peerId) {
+	std::lock_guard lock(databaseMutex);
+	try {
+		auto rows = storage.get_all<MonitoredChannel>(
+			where(
+				column<MonitoredChannel>(&MonitoredChannel::userId) == userId
+				and column<MonitoredChannel>(&MonitoredChannel::peerId) == peerId
+			),
+			limit(1)
+		);
+		if (rows.empty()) {
+			return std::nullopt;
+		}
+		return rows.front();
+	} catch (const std::exception &ex) {
+		LOG(("Failed to get monitored channel: %1").arg(ex.what()));
+		return std::nullopt;
+	}
+}
+
+void saveMonitoredChannel(const MonitoredChannel &channel) {
+	std::lock_guard lock(databaseMutex);
+	try {
+		const auto existing = storage.get_all<MonitoredChannel>(
+			where(
+				column<MonitoredChannel>(&MonitoredChannel::userId) == channel.userId
+				and column<MonitoredChannel>(&MonitoredChannel::peerId) == channel.peerId
+			),
+			limit(1)
+		);
+		if (existing.empty()) {
+			storage.insert(channel);
+		} else {
+			storage.update_all(
+				set(
+					c(&MonitoredChannel::username) = channel.username,
+					c(&MonitoredChannel::title) = channel.title,
+					c(&MonitoredChannel::isBroadcast) = channel.isBroadcast,
+					c(&MonitoredChannel::addedAt) = channel.addedAt,
+					c(&MonitoredChannel::lastSyncAt) = channel.lastSyncAt,
+					c(&MonitoredChannel::lastMessageId) = channel.lastMessageId,
+					c(&MonitoredChannel::lastError) = channel.lastError
+				),
+				where(c(&MonitoredChannel::fakeId) == existing.front().fakeId)
+			);
+		}
+	} catch (const std::exception &ex) {
+		LOG(("Failed to save monitored channel: %1").arg(ex.what()));
+	}
+}
+
+void removeMonitoredChannel(ID userId, ID peerId) {
+	std::lock_guard lock(databaseMutex);
+	try {
+		storage.remove_all<MonitoredChannel>(
+			where(
+				column<MonitoredChannel>(&MonitoredChannel::userId) == userId
+				and column<MonitoredChannel>(&MonitoredChannel::peerId) == peerId
+			)
+		);
+	} catch (const std::exception &ex) {
+		LOG(("Failed to remove monitored channel: %1").arg(ex.what()));
+	}
+}
+
+std::vector<MonitoringMessage> getMonitoringMessages(ID userId, ID peerId) {
+	std::lock_guard lock(databaseMutex);
+	try {
+		return storage.get_all<MonitoringMessage>(
+			where(
+				column<MonitoringMessage>(&MonitoringMessage::userId) == userId
+				and column<MonitoringMessage>(&MonitoringMessage::peerId) == peerId
+			),
+			order_by(column<MonitoringMessage>(&MonitoringMessage::messageId)).desc()
+		);
+	} catch (const std::exception &ex) {
+		LOG(("Failed to get monitoring messages: %1").arg(ex.what()));
+		return {};
+	}
+}
+
+std::optional<MonitoringMessage> getMonitoringMessage(
+		ID userId,
+		ID peerId,
+		int messageId) {
+	std::lock_guard lock(databaseMutex);
+	try {
+		auto rows = storage.get_all<MonitoringMessage>(
+			where(
+				column<MonitoringMessage>(&MonitoringMessage::userId) == userId
+				and column<MonitoringMessage>(&MonitoringMessage::peerId) == peerId
+				and column<MonitoringMessage>(&MonitoringMessage::messageId) == messageId
+			),
+			limit(1)
+		);
+		if (rows.empty()) {
+			return std::nullopt;
+		}
+		return rows.front();
+	} catch (const std::exception &ex) {
+		LOG(("Failed to get monitoring message: %1").arg(ex.what()));
+		return std::nullopt;
+	}
+}
+
+void saveMonitoringMessage(const MonitoringMessage &message) {
+	std::lock_guard lock(databaseMutex);
+	try {
+		const auto existing = storage.get_all<MonitoringMessage>(
+			where(
+				column<MonitoringMessage>(&MonitoringMessage::userId) == message.userId
+				and column<MonitoringMessage>(&MonitoringMessage::peerId) == message.peerId
+				and column<MonitoringMessage>(&MonitoringMessage::messageId) == message.messageId
+			),
+			limit(1)
+		);
+		if (existing.empty()) {
+			storage.insert(message);
+		} else {
+			storage.update_all(
+				set(
+					c(&MonitoringMessage::groupedId) = message.groupedId,
+					c(&MonitoringMessage::fromId) = message.fromId,
+					c(&MonitoringMessage::author) = message.author,
+					c(&MonitoringMessage::date) = message.date,
+					c(&MonitoringMessage::editDate) = message.editDate,
+					c(&MonitoringMessage::views) = message.views,
+					c(&MonitoringMessage::text) = message.text,
+					c(&MonitoringMessage::mediaType) = message.mediaType,
+					c(&MonitoringMessage::mediaPath) = message.mediaPath,
+					c(&MonitoringMessage::deleted) = message.deleted,
+					c(&MonitoringMessage::deletedAt) = message.deletedAt,
+					c(&MonitoringMessage::savedAt) = message.savedAt
+				),
+				where(c(&MonitoringMessage::fakeId) == existing.front().fakeId)
+			);
+		}
+	} catch (const std::exception &ex) {
+		LOG(("Failed to save monitoring message: %1").arg(ex.what()));
+	}
+}
+
+void markMonitoringMessageDeleted(
+		ID userId,
+		ID peerId,
+		int messageId,
+		int deletedAt) {
+	std::lock_guard lock(databaseMutex);
+	try {
+		storage.update_all(
+			set(
+				c(&MonitoringMessage::deleted) = true,
+				c(&MonitoringMessage::deletedAt) = deletedAt
+			),
+			where(
+				c(&MonitoringMessage::userId) == userId
+				and c(&MonitoringMessage::peerId) == peerId
+				and c(&MonitoringMessage::messageId) == messageId
+			)
+		);
+	} catch (const std::exception &ex) {
+		LOG(("Failed to mark monitoring message deleted: %1").arg(ex.what()));
+	}
+}
+
+void removeMonitoringMessages(ID userId, ID peerId) {
+	std::lock_guard lock(databaseMutex);
+	try {
+		storage.remove_all<MonitoringMessage>(
+			where(
+				column<MonitoringMessage>(&MonitoringMessage::userId) == userId
+				and column<MonitoringMessage>(&MonitoringMessage::peerId) == peerId
+			)
+		);
+	} catch (const std::exception &ex) {
+		LOG(("Failed to remove monitoring messages: %1").arg(ex.what()));
+	}
+}
+
+std::optional<UserOnlineState> getUserOnlineState(
+		ID userId,
+		ID targetUserId) {
+	std::lock_guard lock(databaseMutex);
+	try {
+		auto rows = storage.get_all<UserOnlineState>(
+			where(
+				column<UserOnlineState>(&UserOnlineState::userId) == userId
+				and column<UserOnlineState>(&UserOnlineState::targetUserId) == targetUserId
+			),
+			limit(1)
+		);
+		if (rows.empty()) {
+			return std::nullopt;
+		}
+		return rows.front();
+	} catch (const std::exception &ex) {
+		LOG(("Failed to get user online state: %1").arg(ex.what()));
+		return std::nullopt;
+	}
+}
+
+std::vector<UserOnlineState> getUserOnlineStates(ID userId) {
+	std::lock_guard lock(databaseMutex);
+	try {
+		return storage.get_all<UserOnlineState>(
+			where(column<UserOnlineState>(&UserOnlineState::userId) == userId)
+		);
+	} catch (const std::exception &ex) {
+		LOG(("Failed to get user online states: %1").arg(ex.what()));
+		return {};
+	}
+}
+
+void saveUserOnlineState(const UserOnlineState &state) {
+	std::lock_guard lock(databaseMutex);
+	try {
+		const auto existing = storage.get_all<UserOnlineState>(
+			where(
+				column<UserOnlineState>(&UserOnlineState::userId) == state.userId
+				and column<UserOnlineState>(&UserOnlineState::targetUserId) == state.targetUserId
+			),
+			limit(1)
+		);
+		if (existing.empty()) {
+			storage.insert(state);
+		} else {
+			storage.update_all(
+				set(
+					c(&UserOnlineState::name) = state.name,
+					c(&UserOnlineState::username) = state.username,
+					c(&UserOnlineState::lastSeenAt) = state.lastSeenAt,
+					c(&UserOnlineState::lastSource) = state.lastSource,
+					c(&UserOnlineState::lastObservedOnlineAt) = state.lastObservedOnlineAt,
+					c(&UserOnlineState::lastActivityAt) = state.lastActivityAt,
+					c(&UserOnlineState::firstSeenAt) = state.firstSeenAt,
+					c(&UserOnlineState::updatedAt) = state.updatedAt,
+					c(&UserOnlineState::isOnline) = state.isOnline
+				),
+				where(c(&UserOnlineState::fakeId) == existing.front().fakeId)
+			);
+		}
+	} catch (const std::exception &ex) {
+		LOG(("Failed to save user online state: %1").arg(ex.what()));
+	}
+}
+
+void removeUserOnlineState(ID userId, ID targetUserId) {
+	std::lock_guard lock(databaseMutex);
+	try {
+		storage.remove_all<UserOnlineState>(
+			where(
+				column<UserOnlineState>(&UserOnlineState::userId) == userId
+				and column<UserOnlineState>(&UserOnlineState::targetUserId) == targetUserId
+			)
+		);
+		storage.remove_all<UserActivityEvent>(
+			where(
+				column<UserActivityEvent>(&UserActivityEvent::userId) == userId
+				and column<UserActivityEvent>(&UserActivityEvent::targetUserId) == targetUserId
+			)
+		);
+	} catch (const std::exception &ex) {
+		LOG(("Failed to remove user online state: %1").arg(ex.what()));
+	}
+}
+
+void addUserActivityEvent(const UserActivityEvent &event) {
+	std::lock_guard lock(databaseMutex);
+	try {
+		storage.insert(event);
+	} catch (const std::exception &ex) {
+		LOG(("Failed to add user activity event: %1").arg(ex.what()));
+	}
+}
+
+std::vector<UserActivityEvent> getUserActivityEvents(
+		ID userId,
+		ID targetUserId,
+		int limitCount) {
+	std::lock_guard lock(databaseMutex);
+	try {
+		return storage.get_all<UserActivityEvent>(
+			where(
+				column<UserActivityEvent>(&UserActivityEvent::userId) == userId
+				and column<UserActivityEvent>(&UserActivityEvent::targetUserId) == targetUserId
+			),
+			order_by(column<UserActivityEvent>(&UserActivityEvent::at)).desc(),
+			limit(limitCount)
+		);
+	} catch (const std::exception &ex) {
+		LOG(("Failed to get user activity events: %1").arg(ex.what()));
+		return {};
 	}
 }
 

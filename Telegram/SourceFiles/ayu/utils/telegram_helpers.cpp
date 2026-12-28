@@ -10,6 +10,7 @@
 #include "ayu/data/entities.h"
 #include "ayu/data/messages_storage.h"
 #include "ayu/features/filters/filters_controller.h"
+#include "ayu/features/monitoring/channel_monitoring.h"
 #include "ayu/ui/boxes/donate_info_box.h"
 #include "ayu/ui/toasts.h"
 #include "ayu/utils/rc_manager.h"
@@ -426,6 +427,11 @@ void MarkAsReadThread(not_null<Data::Thread*> thread) {
 
 void readHistory(not_null<HistoryItem*> message) {
 	const auto history = message->history();
+	if (ChannelMonitoring::isMonitored(history)) {
+		// Monitored channels are observed anonymously: a read receipt would
+		// reveal that somebody viewed the chat.
+		return;
+	}
 	const auto tillId = message->id;
 
 	history->session().data().histories().sendRequest(

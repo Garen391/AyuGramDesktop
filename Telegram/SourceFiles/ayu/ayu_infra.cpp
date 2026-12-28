@@ -7,6 +7,8 @@
 #include "ayu/ayu_infra.h"
 
 #include "ayu/data/ayu_database.h"
+#include "ayu/features/monitoring/channel_monitoring.h"
+#include "ayu/features/monitoring/online_monitoring.h"
 #include "ayu/features/translator/ayu_translator.h"
 #include "ayu/ui/ayu_logo.h"
 #include "ayu/utils/rc_manager.h"
@@ -25,14 +27,12 @@ namespace AyuInfra {
 namespace {
 
 void InitLang() {
-	const auto id = Lang::GetInstance().id();
-	const auto baseId = Lang::GetInstance().baseId();
-	if (id.isEmpty()) {
+	if (Lang::GetInstance().id().isEmpty()) {
 		LOG(("Language is not loaded"));
 		return;
 	}
+	// Cache-only: no language pack is downloaded from AyuGram servers.
 	AyuLanguage::init();
-	AyuLanguage::currentInstance()->fetchLanguage(id, baseId);
 }
 
 void InitUiSettings() {
@@ -61,6 +61,11 @@ void InitTranslator() {
 	Ayu::Translator::TranslateManager::init();
 }
 
+void InitMonitoring() {
+	ChannelMonitoring::initialize();
+	OnlineMonitoring::initialize();
+}
+
 void InitIcon() {
 #ifdef Q_OS_WIN
 	AyuAssets::loadAppIco();
@@ -78,6 +83,7 @@ void init() {
 	InitWorker();
 	InitRCManager();
 	InitTranslator();
+	InitMonitoring();
 }
 
 } // namespace AyuInfra

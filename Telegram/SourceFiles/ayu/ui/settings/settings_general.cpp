@@ -43,9 +43,6 @@ void BuildTranslator(SectionBuilder &builder, AyuSectionBuilder &ayu) {
 
 	const auto options = std::vector{
 		std::pair(TranslationProvider::Telegram, u"Telegram"_q),
-		std::pair(TranslationProvider::Google, u"Google"_q),
-		std::pair(TranslationProvider::Yandex, u"Yandex"_q),
-		std::pair(TranslationProvider::Microsoft, u"Microsoft"_q),
 	};
 	const auto nativeAvailable = Platform::IsTranslateProviderAvailable();
 	auto availableOptions = options;

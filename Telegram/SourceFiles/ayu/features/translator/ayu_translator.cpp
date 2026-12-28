@@ -28,19 +28,8 @@ constexpr auto kMaxCacheSize = size_t(500);
 
 TranslateManager *Instance = nullptr;
 
-[[nodiscard]] BaseTranslator *TranslatorForProvider(
-		TranslationProvider provider) {
-	switch (provider) {
-	case TranslationProvider::Yandex:
-		return &YandexTranslator::Instance();
-	case TranslationProvider::Google:
-		return &GoogleTranslator::Instance();
-	case TranslationProvider::Microsoft:
-		return &MicrosoftTranslator::Instance();
-	case TranslationProvider::Telegram:
-	case TranslationProvider::Native:
-		return nullptr;
-	}
+[[nodiscard]] BaseTranslator *TranslatorForProvider(TranslationProvider) {
+	// Only Telegram and on-device translation remain available.
 	return nullptr;
 }
 

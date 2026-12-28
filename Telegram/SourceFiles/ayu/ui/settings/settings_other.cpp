@@ -196,22 +196,7 @@ void BuildDonations(SectionBuilder &builder) {
 	});
 }
 
-void BuildCrashReporting(SectionBuilder &builder, AyuSectionBuilder &ayu) {
-#ifndef TDESKTOP_DISABLE_AUTOUPDATE
-	ayu.addSettingToggle({
-		.id = u"ayu/crashReporting"_q,
-		.altIds = { u"ayu/crashlytics"_q },
-		.title = tr::ayu_CrashReporting(),
-		.getter = &AyuSettings::crashReporting,
-		.setter = &AyuSettings::setCrashReporting,
-		.icon = { &st::menuIconReport },
-	});
-	builder.addSkip();
-	builder.addDividerText(tr::ayu_CrashReportingDescription());
-	builder.addSkip();
-#endif // !TDESKTOP_DISABLE_AUTOUPDATE
-}
-
+// Crash reporting upload was removed; only local crash reports remain.
 void BuildReduceNetworkActivity(
 		SectionBuilder &builder,
 		AyuSectionBuilder &ayu) {
@@ -284,7 +269,6 @@ const auto kMeta = BuildHelper({
 	BuildDonations(builder);
 	builder.addSkip();
 	builder.addSubsectionTitle(tr::ayu_CategoryOther());
-	BuildCrashReporting(builder, ayu);
 	BuildReduceNetworkActivity(builder, ayu);
 	BuildOtherThings(builder);
 });

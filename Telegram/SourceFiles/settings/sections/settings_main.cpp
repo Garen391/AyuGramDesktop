@@ -94,6 +94,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "styles/style_settings.h"
 
 // AyuGram includes
+#include "ayu/ui/monitoring/monitoring_section.h"
 #include "ayu/ui/settings/settings_main.h"
 #include "ayu/ui/utils/ayu_profile_values.h"
 #include "ayu/utils/telegram_helpers.h"
@@ -398,6 +399,17 @@ void BuildSectionButtons(SectionBuilder &builder) {
 		.targetSection = AyuMain::Id(),
 		.icon = { &st::menuIconPremium },
 		.keywords = { u"ayu"_q },
+	});
+	builder.addSectionButton({
+		.title = rpl::single(u"Мониторинг каналов"_q),
+		.targetSection = AyuMonitoring::Id(),
+		.icon = { &st::menuIconChannel },
+		.keywords = {
+			u"monitoring"_q,
+			u"мониторинг"_q,
+			u"каналы"_q,
+			u"channels"_q,
+		},
 	});
 	builder.addSkip();
 	builder.addDivider();

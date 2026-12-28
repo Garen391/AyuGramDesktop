@@ -88,11 +88,9 @@ void FillImportFiltersBox(not_null<Ui::GenericBox*> box, bool import) {
 		import
 			? tr::ayu_FiltersImportClipboard(tr::now)
 			: tr::ayu_FiltersExportClipboard(tr::now));
-	addOption(
-		true,
-		import
-			? tr::ayu_FiltersImportURL(tr::now)
-			: tr::ayu_FiltersExportURL(tr::now));
+	if (import) {
+		addOption(true, tr::ayu_FiltersImportURL(tr::now));
+	}
 
 	intoURL->setChangedCallback([=](bool value) {
 		if (import) {
