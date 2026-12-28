@@ -108,26 +108,30 @@ jobs:
         shell: cmd
         working-directory: ${{ github.workspace }}
         run: |
-          cmake --build out --config Debug --target Telegram --parallel 2
+          cmake --build out --config Debug --target Telegram --parallel 1
 
       - name: Collect executable
         shell: pwsh
         run: |
           $exe = Get-ChildItem -Path "out" -Recurse -Filter "AyuGram.exe" | Select-Object -First 1
           if (-not $exe) { throw "AyuGram.exe was not found after the build" }
+          $dir = $exe.DirectoryName
+          Write-Output "Executable directory: $dir"
+          Get-ChildItem -Path $dir -Force | Select-Object Name, Length, Mode | Format-Table -AutoSize
           New-Item -ItemType Directory -Force -Path "artifact" | Out-Null
           Copy-Item -LiteralPath $exe.FullName -Destination "artifact\AyuGram.exe" -Force
-          $dir = $exe.DirectoryName
+          Get-ChildItem -Path $dir -Filter "*.dll" -File -ErrorAction SilentlyContinue | ForEach-Object {
+            Copy-Item -LiteralPath $_.FullName -Destination (Join-Path "artifact" $_.Name) -Force
+          }
           $updater = Join-Path $dir "Updater.exe"
           if (Test-Path $updater) {
             Copy-Item -LiteralPath $updater -Destination "artifact\Updater.exe" -Force
           }
-          $helper = Join-Path $dir "modules\x64\TelegramWidgetHelper.exe"
-          if (Test-Path $helper) {
-            New-Item -ItemType Directory -Force -Path "artifact\modules\x64" | Out-Null
-            Copy-Item -LiteralPath $helper -Destination "artifact\modules\x64\TelegramWidgetHelper.exe" -Force
+          $modules = Join-Path $dir "modules"
+          if (Test-Path $modules) {
+            Copy-Item -LiteralPath $modules -Destination "artifact\modules" -Recurse -Force
           }
-          Get-ChildItem -Path "artifact" -Recurse -File | Select-Object FullName, Length
+          Get-ChildItem -Path "artifact" -Recurse -File | Select-Object FullName, Length | Format-Table -AutoSize
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
