@@ -367,7 +367,7 @@ void ProcessRemoteMessages(
 		if (!id || !IsServerMsgId(id)) {
 			continue;
 		}
-		const auto rawId = id.bare;
+		const auto rawId = int(id.bare);
 		remoteIds.insert(rawId);
 		minId = std::min(minId, rawId);
 		maxId = std::max(maxId, rawId);
