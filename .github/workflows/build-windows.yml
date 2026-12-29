@@ -97,8 +97,8 @@ jobs:
           $f = Join-Path $env:GITHUB_WORKSPACE 'cmake\options_win.cmake'
           if (-not (Test-Path $f)) { throw "options_win.cmake not found" }
           $c = Get-Content -Raw $f
-          $updated = $c -replace '/MP\s*#\s*Enable multi process build\.', '/MP2 # Limit parallel compilations to fit runner memory.'
-          if ($updated -notmatch '/MP2') { throw "Failed to patch /MP in $f" }
+          $updated = $c -replace '/MP\s*#\s*Enable multi process build\.', '/MP1 # Compile one source at a time to fit runner memory.'
+          if ($updated -notmatch '/MP1') { throw "Failed to patch /MP in $f" }
           Set-Content -Path $f -Value $updated -NoNewline
           Select-String -Path $f -Pattern '/MP' | ForEach-Object { $_.Line.Trim() }
 
@@ -111,6 +111,9 @@ jobs:
       - name: Report build disk usage
         shell: pwsh
         run: |
+          $os = Get-CimInstance Win32_OperatingSystem
+          "RAM total={0:N2}GB free={1:N2}GB" -f ($os.TotalVisibleMemorySize / 1MB), ($os.FreePhysicalMemory / 1MB)
+          Get-CimInstance Win32_PageFileUsage | ForEach-Object { "PageFile {0}: allocated={1}MB current={2}MB peak={3}MB" -f $_.Name, $_.AllocatedBaseSize, $_.CurrentUsage, $_.PeakUsage }
           Get-PSDrive -PSProvider FileSystem | ForEach-Object { "{0}: Used={1:N2}GB Free={2:N2}GB" -f $_.Name, ($_.Used / 1GB), ($_.Free / 1GB) }
           foreach ($p in @("$env:GITHUB_WORKSPACE\out", "${{ steps.deps.outputs.libraries }}", "${{ steps.deps.outputs.thirdparty }}")) {
             if (Test-Path $p) {
@@ -118,6 +121,11 @@ jobs:
               "{0} = {1:N2} GB" -f $p, ($sum / 1GB)
             }
           }
+
+      - name: Inspect compile flags
+        shell: pwsh
+        run: |
+          Select-String -Path "$env:GITHUB_WORKSPACE\out\Telegram\Telegram.vcxproj" -Pattern 'MultiProcessorCompilation|AdditionalOptions|RuntimeLibrary|DebugInformationFormat' | Select-Object -First 16 | ForEach-Object { $_.Line.Trim() }
 
       - name: Build Telegram
         shell: cmd
