@@ -91,7 +91,7 @@ jobs:
         shell: cmd
         working-directory: ${{ github.workspace }}\Telegram
         run: |
-          call configure.bat x64 -D TDESKTOP_API_ID=2040 -D TDESKTOP_API_HASH=b18441a1ff607e10a989891a5462e627 -DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT= "-DCMAKE_CXX_FLAGS_DEBUG=/D_DEBUG /MDd /Ob0 /Od" "-DCMAKE_C_FLAGS_DEBUG=/D_DEBUG /MDd /Ob0 /Od" "-DCMAKE_EXE_LINKER_FLAGS_DEBUG=/INCREMENTAL:NO"
+          call configure.bat x64 -D TDESKTOP_API_ID=2040 -D TDESKTOP_API_HASH=b18441a1ff607e10a989891a5462e627 -DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT= "-DCMAKE_CXX_FLAGS_DEBUG=/D_DEBUG /Ob0 /Od" "-DCMAKE_C_FLAGS_DEBUG=/D_DEBUG /Ob0 /Od" "-DCMAKE_EXE_LINKER_FLAGS_DEBUG=/INCREMENTAL:NO"
 
       - name: Report build disk usage
         shell: pwsh
