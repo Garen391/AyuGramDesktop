@@ -6,6 +6,10 @@ on:
     branches:
       - feat/channel-monitoring
 
+concurrency:
+  group: build-windows-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: windows-latest
@@ -86,6 +90,17 @@ jobs:
             ${{ steps.deps.outputs.libraries }}
             ${{ steps.deps.outputs.thirdparty }}
           key: ${{ steps.deps.outputs.key }}
+
+      - name: Limit compiler parallelism
+        shell: pwsh
+        run: |
+          $f = Join-Path $env:GITHUB_WORKSPACE 'cmake\options_win.cmake'
+          if (-not (Test-Path $f)) { throw "options_win.cmake not found" }
+          $c = Get-Content -Raw $f
+          $updated = $c -replace '/MP\s*#\s*Enable multi process build\.', '/MP2 # Limit parallel compilations to fit runner memory.'
+          if ($updated -notmatch '/MP2') { throw "Failed to patch /MP in $f" }
+          Set-Content -Path $f -Value $updated -NoNewline
+          Select-String -Path $f -Pattern '/MP' | ForEach-Object { $_.Line.Trim() }
 
       - name: Configure
         shell: cmd
